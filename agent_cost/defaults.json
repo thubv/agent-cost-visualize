@@ -1,0 +1,18 @@
+{
+  "workspace_root": null,
+  "worktree_suffixes": ["-wt", "-worktrees"],
+  "billing": {"plan": "api", "discount": 0},
+  "model_aliases": {},
+  "roles": {
+    "rules": [
+      {"pattern": "(?i)\\bpm\\b|orchestrat|coordinat|điều phối|dieu-phoi", "role": "PM"},
+      {"pattern": "(?i)\\b(?:dev|worker|thợ)[\\s_-]*(\\d+)\\b", "role": "Dev \\1"},
+      {"pattern": "(?i)merge.?train", "role": "Merge train"}
+    ],
+    "untitled_role": "Session lẻ (chưa đặt tên)"
+  },
+  "dispatch": {
+    "markers": ["tmux send-keys"],
+    "brief_patterns": []
+  }
+}

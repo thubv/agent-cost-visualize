@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Báo cáo chi phí agent Claude</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<style>
+:root { color-scheme: light; }
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f7f7f5;
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e6e6e6;
+  --c-input: #257de0;
+  --c-cache_write: #f47230;
+  --c-cache_read: #00b894;
+  --c-output: #f2a600;
+  --c-self: #6a4ce2;
+  --c-children: #008a17;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--surface-0); color: var(--text-primary); padding: 20px 24px 60px; min-height: 100vh; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+.muted { color: var(--text-secondary); font-size: 12px; }
+.filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
+select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--grid); background: var(--surface-1); color: var(--text-primary); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile, .card { background: var(--surface-1); border-radius: 10px; padding: 14px 16px; border: 1px solid var(--grid); }
+.card { overflow-x: auto; }
+.tile .v { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 16px; margin-bottom: 16px; }
+.grid2 > * { min-width: 0; }
+.grid2.detail { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+@media (max-width: 900px) { .grid2.detail { grid-template-columns: minmax(0, 1fr); } }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+svg .val { fill: var(--text-primary); }
+svg .grid line { stroke: var(--grid); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { font-size: 12px; color: var(--text-secondary); font-weight: 500; position: sticky; top: 0; background: var(--surface-1); }
+th:nth-child(2), td:nth-child(2) { text-align: left; }
+td.tip { white-space: normal; text-align: left; vertical-align: top; min-width: 160px; }
+td.l, th.l { text-align: left; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+td.name { max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+tr.tree { cursor: pointer; }
+tr.tree:hover td { background: color-mix(in srgb, var(--c-input) 6%, transparent); }
+.kind { font-size: 11px; color: var(--text-secondary); margin-left: 6px; }
+.mini { display: inline-flex; width: 110px; height: 8px; gap: 1px; vertical-align: middle; }
+.mini span { height: 100%; }
+.mini span:first-child { border-radius: 2px 0 0 2px; }
+.mini span:last-child { border-radius: 0 2px 2px 0; }
+.scroll { max-height: 640px; overflow: auto; }
+.scroll td.name { max-width: 260px; }
+section { margin-bottom: 28px; }
+section > .card { margin-bottom: 16px; }
+h2.sec { font-size: 17px; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--grid); }
+.findings { margin: 0; padding-left: 22px; }
+.findings li { margin: 4px 0; }
+code { font-size: 12px; }
+@media print { .filters select { border: none; } .scroll { max-height: none; overflow: visible; } #tip { display: none !important; } }
+#tip { font: 12px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--grid); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; z-index: 10; max-width: 360px; }
+#tip b { display: block; margin-bottom: 4px; }
+#tip .row { display: flex; justify-content: space-between; gap: 16px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <h1>Báo cáo chi phí agent Claude</h1>
+  <div class="muted" id="meta"></div>
+  <div class="filters">
+    <label>Dự án <select id="f-project"></select></label>
+    <label>Vai trò <select id="f-role"></select></label>
+    <span class="muted">Mọi số, câu kết luận và biểu đồ bên dưới tính lại theo bộ lọc.</span>
+  </div>
+
+  <section>
+    <h2 class="sec">1. Tóm tắt</h2>
+    <div class="tiles" id="tiles"></div>
+    <div class="card"><ol id="findings" class="findings"></ol></div>
+  </section>
+
+  <section>
+    <h2 class="sec">2. Gợi ý tối ưu</h2>
+    <div class="muted" style="margin-bottom:8px">Theo dự án đang chọn (bộ lọc vai trò không áp dụng). "Tối đa" là trần nếu làm triệt để; "ước tính" có giả định ghi trong cách làm.</div>
+    <div class="card"><table id="tips"></table></div>
+  </section>
+
+  <section>
+    <h2 class="sec">3. Tiền đi đâu</h2>
+    <div class="grid2">
+      <div class="card"><h2>Theo vai trò, tách 4 thành phần</h2><div class="legend" id="lg-role"></div><div id="ch-role"></div></div>
+      <div class="card"><h2>Session tự tiêu và subagent</h2><div class="legend" id="lg-dep"></div><div id="ch-dep"></div></div>
+    </div>
+    <div class="card"><h2>Vai trò × model</h2>
+      <p class="muted" id="role-model-note"></p>
+      <div class="scroll"><table id="role-model"></table></div></div>
+    <div class="card"><h2>Theo ngày</h2><div class="legend" id="lg-day"></div><div id="ch-day"></div></div>
+  </section>
+
+  <section>
+    <h2 class="sec">4. Session giao việc cho nhau (PM → Dev)</h2>
+    <div class="muted" style="margin-bottom:8px">Nối khi câu gửi bằng lệnh giao việc (<code>dispatch.markers</code> trong config, mặc định <code>tmux send-keys</code>) ở session A xuất hiện làm prompt của session B trong 30 phút sau. Chiều ngược lại (Dev báo PM) cũng được tính.</div>
+    <div class="card"><h2>Theo vai trò</h2><div class="scroll"><table id="links-role"></table></div></div>
+    <div class="card"><h2>Theo session</h2><div class="scroll"><table id="links-session"></table></div></div>
+  </section>
+
+  <section>
+    <h2 class="sec">5. Có subagent và không subagent</h2>
+    <div class="filters"><label>So cùng model <select id="f-model"></select></label>
+      <span class="muted">Chỉ lấy session mà model này chiếm ≥80% chi phí cả cây (session + subagent). Mọi bảng, biểu đồ của mục này và câu tóm tắt tương ứng theo lựa chọn này.</span></div>
+    <div class="grid2">
+      <div class="card"><h2>Mỗi session: tổng lần gọi và chi phí</h2>
+        <div class="muted">Mỗi chấm là một session, đã cộng subagent. Hai trục theo thang log.</div>
+        <div class="legend" id="lg-scatter"></div><div id="ch-scatter"></div></div>
+      <div class="card"><h2>$/gọi theo tổng lần gọi</h2>
+        <div class="muted">Cùng khối lượng gọi, đường nào thấp hơn thì mỗi lượt rẻ hơn. Chỉ vẽ khoảng có ≥10 session trong nhóm.</div>
+        <div class="legend" id="lg-rate"></div><div id="ch-rate"></div></div>
+    </div>
+    <div class="card"><h2>So sánh ở cùng tổng lần gọi</h2>
+      <div class="muted" style="margin-bottom:8px">Tổng lần gọi = session + mọi subagent của nó. "Gấp" = $ trung vị có sub ÷ không sub; "Chênh $/gọi" = 1 − $/gọi có sub ÷ không sub, kèm khoảng tin cậy 95%. Chỉ tính khi mỗi nhóm có ≥10 session.</div>
+      <table id="by-length"></table></div>
+    <div class="card"><h2>Tổng quan hai nhóm</h2>
+      <div class="muted" style="margin-bottom:8px">Chi phí session đã gồm subagent. "$/gọi" = tổng $ ÷ tổng lần gọi.</div>
+      <table id="sub-vs"></table></div>
+  </section>
+
+  <section>
+    <h2 class="sec">6. Session càng dài, mỗi lượt càng đắt</h2>
+    <div class="card"><h2>Tốc độ tốn tiền theo vị trí lượt gọi</h2>
+      <div class="muted" style="margin-bottom:8px">Lượt gọi thứ N của mọi session chính gộp lại. Ngữ cảnh = input + cache ghi + cache đọc của mỗi lượt.</div>
+      <table id="by-position"></table></div>
+  </section>
+
+  <section>
+    <h2 class="sec">7. Chi tiết</h2>
+    <div class="card"><h2>Cây chi phí: dự án → vai trò → session → subagent</h2>
+      <div class="muted" style="margin-bottom:8px">Bấm dòng để mở/đóng. Số ở mỗi dòng đã gồm mọi subagent bên dưới.</div>
+      <div class="scroll"><table id="tree"></table></div></div>
+    <div class="grid2 detail">
+      <div class="card"><h2>Loại subagent</h2><div class="scroll"><table id="agents"></table></div></div>
+      <div class="card"><h2>Theo model</h2><div class="scroll"><table id="models"></table></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="sec">8. Cách tính và giới hạn</h2>
+    <div class="card"><ol class="findings">
+      <li>Nguồn: transcript local <code>~/.claude/projects</code>. Không gọi API, không ước lượng.</li>
+      <li>Mỗi response có thể bị ghi thành nhiều dòng, nên chỉ đếm một lần theo <code>message.id</code> trên toàn bộ file.</li>
+      <li>Tiền = token × giá đúng model của lượt gọi. Cache ghi 5 phút ×1,25 giá input, 1 giờ ×2; cache đọc theo giá riêng từng model (<code>pricing.json</code>). Model có giá ngữ cảnh dài thì lượt vượt ngưỡng tính theo giá đó; lượt fast mode nhân hệ số <code>fast_multiplier</code>; chiết khấu hợp đồng (<code>billing.discount</code> trong config người dùng) trừ trên mọi lượt.</li>
+      <li>Subagent nối với cha qua <code>toolUseId</code> (dự phòng <code>parentAgentId</code>). Vai trò lấy từ tên session theo <code>roles</code> trong <code>agent_cost/defaults.json</code> và config người dùng (<code>config.json</code>); session sau <code>/clear</code> chưa đặt tên thừa hưởng vai trò của session cùng <code>bridgeSessionId</code> (cùng pane). Session chưa đặt tên mà trao đổi với từ 2 Dev trở lên được gán "PM (suy ra)".</li>
+      <li>Session giao việc cho nhau: nối theo nội dung câu gửi và prompt nhận (khớp 80 ký tự đầu, trong 30 phút). Brief gửi qua file hoặc biến không có trong lệnh sẽ không nối được, nên số lần giao là cận dưới.</li>
+      <li>Phần so sánh có/không subagent là tương quan, không phải nhân quả: việc giao cho subagent thường là việc lớn hơn.</li>
+      <li>Model id Bedrock/Vertex (<code>us.anthropic.…-v1:0</code>, <code>…@20251001</code>) quy về model gốc; endpoint vùng (<code>us.</code>, <code>eu.</code>, <code>apac.</code>…) cộng 10% theo <code>pricing.json</code>. ARN inference profile cần khai báo trong <code>model_aliases</code> của config người dùng. Giá thật trên cloud do AWS/Google đặt, có thể khác.</li>
+      <li id="unpriced-note"></li>
+    </ol></div>
+  </section>
+</div>
+<div id="tip"></div>
+<script>
+const DATA = __DATA__;
+const COMPONENTS = [
+  ["input", "Input"], ["cache_write", "Cache ghi"], ["cache_read", "Cache đọc"], ["output", "Output"],
+];
+const DEP = [["self", "Session tự tiêu"], ["children", "Subagent"]];
+const $ = id => document.getElementById(id);
+const usd = v => "$" + (v >= 100 ? v.toFixed(0) : v >= 1 ? v.toFixed(2) : v.toFixed(3)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const num = v => v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? (v / 1e3).toFixed(1) + "k" : String(v);
+const pct = v => (v * 100).toFixed(1) + "%";
+const color = key => `var(--c-${key})`;
+const total = cost => cost.input + cost.cache_write + cost.cache_read + cost.output;
+const hitRate = t => { const p = t.input + t.cache_write + t.cache_read; return p ? t.cache_read / p : 0; };
+const canon = m => (DATA.model_ids || {})[m] || m;
+const modelName = m => canon(m).split(/[\\/]/).pop();
+const requested = m => !m || m === "inherit" ? "kế thừa" : m;
+const fitLabel = (label, max = 26) => {
+  if (label.length <= max) return label;
+  const cut = label.lastIndexOf(" · ");
+  if (cut < 0 || label.length - cut - 3 >= max - 4) return label.slice(0, max - 1) + "…";
+  const tail = label.slice(cut);
+  return label.slice(0, max - tail.length - 1) + "…" + tail;
+};
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const byId = new Map(DATA.leaves.map(l => [l.id, l]));
+const childrenOf = new Map();
+for (const leaf of DATA.leaves) {
+  const key = leaf.parent || "root";
+  if (!childrenOf.has(key)) childrenOf.set(key, []);
+  childrenOf.get(key).push(leaf);
+}
+
+function emptyAgg() {
+  return { cost: { input: 0, cache_write: 0, cache_read: 0, output: 0 }, tokens: { input: 0, cache_write: 0, cache_read: 0, output: 0 },
+    calls: 0, agents: 0, agentCalls: 0, sessions: 0, self: 0, children: 0, models: {} };
+}
+function addLeaf(agg, leaf) {
+  for (const [k] of COMPONENTS) { agg.cost[k] += leaf.cost[k]; agg.tokens[k] += leaf.tokens[k]; }
+  agg.calls += leaf.calls;
+  agg.agents += leaf.kind === "agent" ? 1 : 0;
+  agg.agentCalls += leaf.kind === "agent" ? leaf.calls : 0;
+  agg.sessions += leaf.kind === "session" ? 1 : 0;
+  agg[leaf.kind === "agent" ? "children" : "self"] += total(leaf.cost);
+  for (const [m, v] of Object.entries(leaf.by_model)) agg.models[canon(m)] = (agg.models[canon(m)] || 0) + v;
+  return agg;
+}
+function fillDays(days) {
+  const keys = Object.keys(days).sort();
+  if (!keys.length) return days;
+  const out = {};
+  for (let d = new Date(keys[0] + "T00:00:00Z"), end = new Date(keys[keys.length - 1] + "T00:00:00Z"); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    const key = d.toISOString().slice(0, 10);
+    out[key] = days[key] || { input: 0, cache_write: 0, cache_read: 0, output: 0 };
+  }
+  return out;
+}
+function subtree(leaf, out = []) {
+  out.push(leaf);
+  for (const child of childrenOf.get(leaf.id) || []) subtree(child, out);
+  return out;
+}
+function dailyByComponent(leaves) {
+  const days = {};
+  for (const leaf of leaves) {
+    for (const [d, parts] of Object.entries(leaf.daily)) {
+      days[d] ??= { input: 0, cache_write: 0, cache_read: 0, output: 0 };
+      COMPONENTS.forEach(([k], i) => { days[d][k] += parts[i]; });
+    }
+  }
+  return fillDays(days);
+}
+
+const tip = $("tip");
+function showTip(evt, title, rows) {
+  tip.innerHTML = `<b>${esc(title)}</b>` + rows.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join("");
+  tip.style.display = "block";
+  const x = Math.min(evt.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  const y = Math.min(evt.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+function legend(el, items, values) {
+  el.innerHTML = items.map(([k, label]) => `<span><i style="background:${color(k)}"></i>${label}${values ? " " + usd(values[k]) : ""}</span>`).join("");
+}
+
+function hbars(el, rows, keys) {
+  const W = el.clientWidth || 560, labelW = 170, valueW = 70, barH = 18, gap = 10;
+  const max = Math.max(...rows.map(r => keys.reduce((s, [k]) => s + r.values[k], 0)), 1e-9);
+  const scale = (W - labelW - valueW) / max;
+  const H = rows.length * (barH + gap) + 4;
+  let svg = `<svg width="${W}" height="${H}">`;
+  rows.forEach((row, i) => {
+    const y = i * (barH + gap);
+    let x = labelW;
+    svg += `<text x="${labelW - 8}" y="${y + barH / 2 + 4}" text-anchor="end">${esc(fitLabel(row.label))}</text>`;
+    const segs = keys.filter(([k]) => row.values[k] * scale >= 0.5);
+    segs.forEach(([k, label], j) => {
+      const w = Math.max(row.values[k] * scale - (j < segs.length - 1 ? 2 : 0), 0.5);
+      const r = j === segs.length - 1 ? 4 : 0;
+      svg += `<path data-row="${i}" d="${barPath(x, y, w, barH, r)}" fill="${color(k)}"></path>`;
+      x += row.values[k] * scale;
+    });
+    svg += `<text class="val" x="${x + 6}" y="${y + barH / 2 + 4}">${usd(keys.reduce((s, [k]) => s + row.values[k], 0))}</text>`;
+    svg += `<rect data-row="${i}" x="0" y="${y - gap / 2}" width="${W}" height="${barH + gap}" fill="transparent"></rect>`;
+  });
+  el.innerHTML = svg + "</svg>";
+  el.querySelectorAll("[data-row]").forEach(node => {
+    const row = rows[+node.dataset.row];
+    node.addEventListener("mousemove", e => showTip(e, row.label, [...keys.map(([k, l]) => [l, usd(row.values[k])]), ...(row.extra || [])]));
+    node.addEventListener("mouseleave", hideTip);
+  });
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r, w);
+  return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+}
+
+function vbars(el, days) {
+  const entries = Object.entries(days).sort(([a], [b]) => a.localeCompare(b));
+  const W = el.clientWidth || 900, H = 240, left = 56, bottom = 22, top = 8;
+  if (!entries.length) { el.innerHTML = '<div class="muted">Không có dữ liệu</div>'; return; }
+  const totals = entries.map(([, v]) => total(v));
+  const max = Math.max(...totals);
+  if (!max) { el.innerHTML = '<div class="muted">Không có chi phí</div>'; return; }
+  const step = niceStep(max);
+  const yMax = Math.ceil(max / step) * step;
+  const plotH = H - bottom - top;
+  const slot = (W - left) / entries.length;
+  const barW = Math.max(Math.min(slot - 2, 26), 1);
+  let svg = `<svg width="${W}" height="${H}"><g class="grid">`;
+  for (let v = 0; v <= yMax + 1e-9; v += step) {
+    const y = top + plotH - v / yMax * plotH;
+    svg += `<line x1="${left}" x2="${W}" y1="${y}" y2="${y}"></line><text x="${left - 6}" y="${y + 4}" text-anchor="end">${usd(v)}</text>`;
+  }
+  svg += "</g>";
+  const labelEvery = Math.ceil(entries.length / 12);
+  let shownYear = null;
+  entries.forEach(([day, v], i) => {
+    const x = left + i * slot + (slot - barW) / 2;
+    let y = top + plotH;
+    const segs = COMPONENTS.filter(([k]) => v[k] / yMax * plotH >= 0.5);
+    segs.forEach(([k], j) => {
+      const h = v[k] / yMax * plotH;
+      const drawn = Math.max(h - (j < segs.length - 1 ? 2 : 0), 0.5);
+      svg += j === segs.length - 1
+        ? `<path d="M${x},${y}V${y - h + 4}Q${x},${y - h} ${x + 4},${y - h}H${x + barW - 4}Q${x + barW},${y - h} ${x + barW},${y - h + 4}V${y}Z" fill="${color(k)}"></path>`
+        : `<rect x="${x}" y="${y - drawn}" width="${barW}" height="${drawn}" fill="${color(k)}"></rect>`;
+      y -= h;
+    });
+    if (i % labelEvery === 0) {
+      const label = shownYear === day.slice(0, 4) ? day.slice(5) : day;
+      shownYear = day.slice(0, 4);
+      svg += `<text x="${x + barW / 2}" y="${H - 6}" text-anchor="middle">${label}</text>`;
+    }
+    svg += `<rect data-i="${i}" x="${left + i * slot}" y="${top}" width="${slot}" height="${plotH}" fill="transparent"></rect>`;
+  });
+  el.innerHTML = svg + "</svg>";
+  el.querySelectorAll("[data-i]").forEach(node => {
+    const [day, v] = entries[+node.dataset.i];
+    node.addEventListener("mousemove", e => showTip(e, day, [...COMPONENTS.map(([k, l]) => [l, usd(v[k])]), ["Tổng", usd(total(v))]]));
+    node.addEventListener("mouseleave", hideTip);
+  });
+}
+function niceStep(max) {
+  const raw = max / 4 || 1, mag = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+}
+
+const state = { project: "", role: "", model: undefined, open: new Set() };
+function filtered() {
+  return DATA.leaves.filter(l => (!state.project || l.project === state.project) && (!state.role || l.role === state.role));
+}
+
+function renderTiles(agg) {
+  const tiles = [
+    ["Tổng chi phí", usd(total(agg.cost))],
+    ["Số lần gọi API", agg.calls.toLocaleString("vi-VN")],
+    ["Cache hit", pct(hitRate(agg.tokens))],
+    ["Session", agg.sessions],
+    ["Subagent", agg.agents],
+    ["Subagent chiếm", pct(agg.children / (total(agg.cost) || 1))],
+  ];
+  $("tiles").innerHTML = tiles.map(([k, v]) => `<div class="tile"><div class="muted">${k}</div><div class="v">${v}</div></div>`).join("");
+}
+
+function groupBy(leaves, keyFn) {
+  const groups = new Map();
+  for (const leaf of leaves) {
+    const key = keyFn(leaf);
+    if (!groups.has(key)) groups.set(key, emptyAgg());
+    addLeaf(groups.get(key), leaf);
+  }
+  return [...groups.entries()].sort((a, b) => total(b[1].cost) - total(a[1].cost));
+}
+
+const ROLE_BARS = 14;
+function mergeAgg(a, b) {
+  for (const [k] of COMPONENTS) { a.cost[k] += b.cost[k]; a.tokens[k] += b.tokens[k]; }
+  for (const key of ["calls", "agents", "agentCalls", "sessions", "self", "children"]) a[key] += b[key];
+  for (const [m, v] of Object.entries(b.models)) a.models[m] = (a.models[m] || 0) + v;
+  return a;
+}
+function renderRoleCharts(leaves) {
+  const all = groupBy(leaves, l => state.project ? l.role : `${l.project} · ${l.role}`);
+  const groups = all.length > ROLE_BARS ? [...all.slice(0, ROLE_BARS - 1), [`Còn ${all.length - ROLE_BARS + 1} nhóm khác`, all.slice(ROLE_BARS - 1).map(([, a]) => a).reduce(mergeAgg, emptyAgg())]] : all;
+  const rows = groups.map(([label, agg]) => ({
+    label, values: { ...agg.cost, self: agg.self, children: agg.children },
+    extra: [["Lần gọi", agg.calls.toLocaleString("vi-VN")], ["Session", agg.sessions], ["Subagent", agg.agents],
+      ["Gọi/agent", agg.agents ? Math.round(agg.agentCalls / agg.agents).toLocaleString("vi-VN") : "–"], ["$/agent", agg.agents ? usd(agg.children / agg.agents) : "–"],
+      ["Cache hit", pct(hitRate(agg.tokens))]],
+  }));
+  hbars($("ch-role"), rows, COMPONENTS);
+  hbars($("ch-dep"), rows, DEP);
+}
+
+function renderTree(leaves) {
+  const visible = new Set(leaves.map(l => l.id));
+  const projects = groupBy(leaves, l => l.project);
+  const grandTotal = leaves.reduce((s, l) => s + total(l.cost), 0) || 1;
+  const head = `<tr><th>#</th><th>Tên</th><th>$</th><th>%</th><th>Cơ cấu</th><th>Gọi</th><th>Input</th><th>Cache ghi</th><th>Cache đọc</th><th>Output</th><th>Hit</th><th>Subagent</th><th>Model chính</th></tr>`;
+  const rows = [];
+  let n = 0;
+  const line = (id, depth, label, kind, agg, expandable, isAgent = false) => {
+    const t = total(agg.cost);
+    const mini = COMPONENTS.map(([k]) => `<span style="width:${(agg.cost[k] / (t || 1) * 100).toFixed(1)}%;background:${color(k)}"></span>`).join("");
+    const topModel = Object.entries(agg.models).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+    const caret = expandable ? (state.open.has(id) ? "▾ " : "▸ ") : "· ";
+    rows.push(`<tr class="tree" data-id="${esc(id)}"><td>${++n}</td><td class="name" style="padding-left:${8 + depth * 18}px" title="${esc(label)}">${caret}${esc(label)}<span class="kind">${esc(kind)}</span></td>`
+      + `<td>${usd(t)}</td><td>${pct(t / grandTotal)}</td><td><span class="mini">${mini}</span></td><td>${agg.calls.toLocaleString("vi-VN")}</td>`
+      + `<td>${num(agg.tokens.input)}</td><td>${num(agg.tokens.cache_write)}</td><td>${num(agg.tokens.cache_read)}</td><td>${num(agg.tokens.output)}</td>`
+      + `<td>${pct(hitRate(agg.tokens))}</td><td>${agg.agents - (isAgent ? 1 : 0)}</td><td class="name" title="${esc(topModel)}">${esc(modelName(topModel).replace(/^claude-/, ""))}</td></tr>`);
+  };
+  const leafAgg = leaf => subtree(leaf).filter(l => visible.has(l.id)).reduce(addLeaf, emptyAgg());
+  const walkAgent = (leaf, depth) => {
+    const kids = (childrenOf.get(leaf.id) || []).filter(k => visible.has(k.id));
+    const id = "n:" + leaf.id;
+    line(id, depth, leaf.name, `${leaf.agent_type || "agent"} · ${requested(leaf.requested_model)}`, leafAgg(leaf), kids.length, true);
+    if (state.open.has(id)) kids.sort((a, b) => total(b.cost) - total(a.cost)).forEach(k => walkAgent(k, depth + 1));
+  };
+  for (const [project, pAgg] of projects) {
+    const pid = "p:" + project;
+    line(pid, 0, project, "dự án", pAgg, true);
+    if (!state.open.has(pid)) continue;
+    const projectLeaves = leaves.filter(l => l.project === project);
+    for (const [role, rAgg] of groupBy(projectLeaves, l => l.role)) {
+      const rid = `r:${project}:${role}`;
+      line(rid, 1, role, "vai trò", rAgg, true);
+      if (!state.open.has(rid)) continue;
+      const sessions = projectLeaves.filter(l => l.role === role && l.kind === "session")
+        .map(s => [s, leafAgg(s)]).sort((a, b) => total(b[1].cost) - total(a[1].cost));
+      for (const [session, sAgg] of sessions) {
+        const sid = "n:" + session.id;
+        const kids = (childrenOf.get(session.id) || []).filter(k => visible.has(k.id));
+        line(sid, 2, session.name, "session " + (session.first || "").slice(0, 10), sAgg, kids.length);
+        if (state.open.has(sid)) kids.sort((a, b) => total(b.cost) - total(a.cost)).forEach(k => walkAgent(k, 3));
+      }
+    }
+  }
+  $("tree").innerHTML = head + rows.join("");
+  $("tree").querySelectorAll("tr.tree").forEach(tr => tr.addEventListener("click", () => {
+    const id = tr.dataset.id;
+    state.open.has(id) ? state.open.delete(id) : state.open.add(id);
+    renderTree(filtered());
+  }));
+}
+
+const PART_KEY = { self: "self", subagent: "children" };
+
+function roleModelRows() {
+  const merged = new Map();
+  for (const row of DATA.role_model || []) {
+    if ((state.project && row.project !== state.project) || (state.role && row.role !== state.role)) continue;
+    const role = state.project ? row.role : `${row.project} · ${row.role}`;
+    const key = [role, row.model, row.part].join("\u0000");
+    if (!merged.has(key)) merged.set(key, { role, model: row.model, part: row.part, priced: row.priced, cost: 0, calls: 0, prompt: 0, read: 0, sessions: 0, agents: 0, agentCalls: 0 });
+    const m = merged.get(key);
+    m.cost += row.cost; m.calls += row.calls; m.prompt += row.prompt_tokens; m.read += row.cache_read_tokens; m.sessions += row.sessions;
+    if (row.part === "subagent") { m.agents += row.agents || 0; m.agentCalls += row.calls; }
+  }
+  return [...merged.values()].sort((a, b) => b.cost - a.cost || b.calls - a.calls);
+}
+
+function renderRoleModel() {
+  const rows = roleModelRows();
+  const label = Object.fromEntries(DEP);
+  $("role-model-note").textContent = `${rows.length} dòng · ${state.project || "tất cả dự án"}. Model Bedrock/Vertex đã gộp về id chuẩn; model chưa có giá tính $0. Hit = cache đọc / token đầu vào.`;
+  $("role-model").innerHTML = `<tr><th>#</th><th>${state.project ? "Vai trò" : "Dự án · vai trò"}</th><th class="l">Model</th><th class="l">Phần</th><th>$</th><th>Gọi</th><th>$/lượt</th><th>Hit</th><th>Session</th><th>Agent</th><th>Gọi/agent</th><th>$/agent</th></tr>`
+    + rows.map((r, i) => `<tr><td>${i + 1}</td><td class="name" title="${esc(r.role)}">${esc(r.role)}</td>`
+      + `<td class="l name" title="${esc(r.model)}">${esc(modelName(r.model))}${r.priced ? "" : ' <span class="kind">chưa có giá</span>'}</td>`
+      + `<td class="l"><i class="swatch" style="background:${color(PART_KEY[r.part])}"></i>${label[PART_KEY[r.part]]}</td>`
+      + `<td>${usd(r.cost)}</td><td>${r.calls.toLocaleString("vi-VN")}</td><td>${usd(r.calls ? r.cost / r.calls : 0)}</td>`
+      + `<td>${pct(r.prompt ? r.read / r.prompt : 0)}</td><td>${r.sessions}</td>`
+      + (r.agents ? `<td>${r.agents}</td><td>${Math.round(r.agentCalls / r.agents).toLocaleString("vi-VN")}</td><td>${usd(r.cost / r.agents)}</td>` : "<td>–</td><td>–</td><td>–</td>") + "</tr>").join("");
+}
+
+function renderAgentTypes(leaves) {
+  const groups = groupBy(leaves.filter(l => l.kind === "agent"), l => `${l.agent_type || "?"} · ${requested(l.requested_model)}`);
+  $("agents").innerHTML = `<tr><th>#</th><th>Loại · model</th><th>Số agent</th><th>Gọi</th><th>Gọi/agent</th><th>$</th><th>$/agent</th><th>Hit</th></tr>`
+    + groups.map(([k, a], i) => `<tr><td>${i + 1}</td><td>${esc(k)}</td><td>${a.agents}</td><td>${a.calls.toLocaleString("vi-VN")}</td>`
+      + `<td>${(a.calls / a.agents).toFixed(0)}</td><td>${usd(total(a.cost))}</td><td>${usd(total(a.cost) / a.agents)}</td><td>${pct(hitRate(a.tokens))}</td></tr>`).join("");
+}
+
+function renderModels(agg) {
+  const rows = Object.entries(agg.models).sort((a, b) => b[1] - a[1]);
+  const t = total(agg.cost) || 1;
+  $("models").innerHTML = `<tr><th>#</th><th>Model</th><th>$</th><th>%</th></tr>`
+    + rows.map(([m, v], i) => `<tr><td>${i + 1}</td><td class="name" title="${esc(m)}">${esc(modelName(m))}</td><td>${usd(v)}</td><td>${pct(v / t)}</td></tr>`).join("");
+}
+
+const median = xs => { if (!xs.length) return 0; const a = [...xs].sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+const inlineBar = (v, max) => `<span class="mini"><span style="width:${(v / (max || 1) * 100).toFixed(1)}%;background:var(--c-input);border-radius:2px"></span></span>`;
+
+function sessionRows(leaves) {
+  const visible = new Set(leaves.map(l => l.id));
+  return leaves.filter(l => l.kind === "session" && l.calls).map(session => {
+    const tree = subtree(session).filter(l => visible.has(l.id));
+    const cost = tree.reduce((s, l) => s + total(l.cost), 0);
+    const byModel = {};
+    for (const l of tree) for (const [m, v] of Object.entries(l.by_model)) byModel[canon(m)] = (byModel[canon(m)] || 0) + v;
+    const [dominant, top] = Object.entries(byModel).sort((a, b) => b[1] - a[1])[0] || ["", 0];
+    return { session, tree, agents: tree.length - 1, cost, calls: tree.reduce((s, l) => s + l.calls, 0),
+      own: session.calls, self: total(session.cost), dominant, share: cost ? top / cost : 0 };
+  });
+}
+
+const SAME_MODEL_SHARE = 0.8;
+const MIN_GROUP = 10;
+
+function modelRows(rows) {
+  return state.model ? rows.filter(r => r.dominant === state.model && r.share >= SAME_MODEL_SHARE) : [];
+}
+
+function seededRandom(seed) {
+  return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+function pooledRate(g) {
+  return g.reduce((s, r) => s + r.cost, 0) / (g.reduce((s, r) => s + r.calls, 0) || 1);
+}
+
+function savingInterval(withSub, without, iterations = 1000) {
+  const rand = seededRandom(42);
+  const pick = g => Array.from(g, () => g[Math.floor(rand() * g.length)]);
+  const diffs = Array.from({ length: iterations }, () => 1 - pooledRate(pick(withSub)) / pooledRate(pick(without))).sort((a, b) => a - b);
+  return [diffs[Math.floor(iterations * 0.025)], diffs[Math.floor(iterations * 0.975)]];
+}
+
+function renderSubVs(rows) {
+  const groups = [["Không subagent", rows.filter(r => !r.agents)], ["Có subagent", rows.filter(r => r.agents)]];
+  const agentLeaves = groups[1][1].flatMap(r => r.tree.filter(l => l.kind === "agent" && l.calls));
+  const withSub = groups[1][1];
+  const line = (i, label, g) => `<tr><td>${i}</td><td>${label}</td><td>${g.length}</td><td>${usd(median(g.map(r => r.cost)))}</td><td>${usd(g.reduce((s, r) => s + r.cost, 0) / (g.length || 1))}</td>`
+    + `<td>${median(g.map(r => r.calls)).toLocaleString("vi-VN")}</td><td>${usd(g.reduce((s, r) => s + r.cost, 0) / (g.reduce((s, r) => s + r.calls, 0) || 1))}</td><td>${usd(g.reduce((s, r) => s + r.cost, 0))}</td></tr>`;
+  const perCall = (cost, calls) => usd(cost / (calls || 1));
+  $("sub-vs").innerHTML = `<tr><th>#</th><th>Nhóm</th><th>Session</th><th>$ trung vị</th><th>$ TB</th><th>Gọi trung vị</th><th>$/gọi</th><th>Tổng $</th></tr>`
+    + groups.map(([label, g], i) => line(i + 1, label, g)).join("")
+    + `<tr><td>3</td><td>└ phần session chính</td><td></td><td></td><td></td><td>${median(withSub.map(r => r.own)).toLocaleString("vi-VN")}</td><td>${perCall(withSub.reduce((s, r) => s + r.self, 0), withSub.reduce((s, r) => s + r.own, 0))}</td><td>${usd(withSub.reduce((s, r) => s + r.self, 0))}</td></tr>`
+    + `<tr><td>4</td><td>└ phần subagent (${agentLeaves.length})</td><td></td><td></td><td></td><td>${median(agentLeaves.map(l => l.calls)).toLocaleString("vi-VN")}/agent</td><td>${perCall(agentLeaves.reduce((s, l) => s + total(l.cost), 0), agentLeaves.reduce((s, l) => s + l.calls, 0))}</td><td>${usd(agentLeaves.reduce((s, l) => s + total(l.cost), 0))}</td></tr>`;
+}
+
+function bucketLabels() {
+  const edges = [0, ...DATA.call_buckets];
+  return edges.map((e, i) => i < edges.length - 1 ? `${e + 1}–${edges[i + 1]}` : `${e + 1}+`);
+}
+
+function bucketRows(rows) {
+  const edges = [0, ...DATA.call_buckets, Infinity];
+  return bucketLabels().map((label, i) => [label, rows.filter(r => r.calls > edges[i] && r.calls <= edges[i + 1])]);
+}
+function lengthComparison(rows) {
+  return bucketRows(rows).filter(([, g]) => g.length).map(([label, all]) => {
+    const without = all.filter(r => !r.agents), withSub = all.filter(r => r.agents);
+    const enough = without.length >= MIN_GROUP && withSub.length >= MIN_GROUP;
+    return { label, all, without, withSub,
+      ratio: enough ? median(withSub.map(r => r.cost)) / median(without.map(r => r.cost)) : null,
+      diff: enough ? 1 - pooledRate(withSub) / pooledRate(without) : null,
+      interval: enough ? savingInterval(withSub, without) : null };
+  });
+}
+function rateSeries(rows) {
+  const buckets = bucketRows(rows);
+  return SUB_SERIES.map(([key, label]) => ({ key, label, points: buckets.map(([, all], i) => {
+    const g = all.filter(r => (key === "children") === !!r.agents);
+    return g.length >= MIN_GROUP ? { i, n: g.length, rate: pooledRate(g) } : null;
+  }).filter(Boolean) }));
+}
+function renderByLength(rows) {
+  const medianOf = g => g.length ? usd(median(g.map(r => r.cost))) : "–";
+  const rateOf = g => g.length ? g.reduce((s, r) => s + r.cost, 0) / g.reduce((s, r) => s + r.calls, 0) : 0;
+  const groups = lengthComparison(rows);
+  if (!groups.length) { $("by-length").innerHTML = '<tr><td></td><td class="muted">Không có session nào cho model này</td></tr>'; return; }
+  const max = Math.max(...groups.map(g => rateOf(g.all)));
+  $("by-length").innerHTML = `<tr><th>#</th><th>Tổng lần gọi</th><th>$/gọi</th><th></th><th>Không sub: n</th><th>$ trung vị</th><th>$/gọi</th><th>Có sub: n</th><th>$ trung vị</th><th>$/gọi</th><th>Gấp</th><th>Chênh $/gọi (KTC 95%)</th></tr>`
+    + groups.map((g, i) => {
+      const rate = gg => gg.length ? usd(rateOf(gg)) : "–";
+      const diff = g.interval ? `${pct(g.diff)} (${pct(g.interval[0])} đến ${pct(g.interval[1])})` : "–";
+      return `<tr><td>${i + 1}</td><td>${g.label}</td><td>${usd(rateOf(g.all))}</td><td>${inlineBar(rateOf(g.all), max)}</td>`
+        + `<td>${g.without.length}</td><td>${medianOf(g.without)}</td><td>${rate(g.without)}</td><td>${g.withSub.length}</td><td>${medianOf(g.withSub)}</td><td>${rate(g.withSub)}</td>`
+        + `<td>${g.ratio === null ? "–" : g.ratio.toFixed(2) + "×"}</td><td>${diff}</td></tr>`;
+    }).join("");
+}
+
+const SUB_SERIES = [["self", "Không subagent"], ["children", "Có subagent"]];
+
+function logTicks(min, max) {
+  const ticks = [];
+  for (let e = Math.floor(Math.log10(min)); e <= Math.ceil(Math.log10(max)); e++) ticks.push(10 ** e);
+  return ticks;
+}
+
+function renderScatter(rows) {
+  const el = $("ch-scatter");
+  const pts = rows.filter(r => r.cost > 0);
+  const W = el.clientWidth || 600, H = 320, left = 56, right = 12, top = 10, bottom = 34;
+  if (!pts.length) { el.innerHTML = '<div class="muted">Không có dữ liệu</div>'; return; }
+  const xs = pts.map(r => r.calls), ys = pts.map(r => r.cost);
+  const xMin = 10 ** Math.floor(Math.log10(Math.min(...xs))), xMax = Math.max(10 ** Math.ceil(Math.log10(Math.max(...xs))), xMin * 10);
+  const yMin = 10 ** Math.floor(Math.log10(Math.min(...ys))), yMax = Math.max(10 ** Math.ceil(Math.log10(Math.max(...ys))), yMin * 10);
+  const sx = v => left + (Math.log10(v) - Math.log10(xMin)) / (Math.log10(xMax) - Math.log10(xMin)) * (W - left - right);
+  const sy = v => top + (1 - (Math.log10(v) - Math.log10(yMin)) / (Math.log10(yMax) - Math.log10(yMin))) * (H - top - bottom);
+  let svg = `<svg width="${W}" height="${H}"><g class="grid">`;
+  for (const t of logTicks(yMin, yMax)) svg += `<line x1="${left}" x2="${W - right}" y1="${sy(t)}" y2="${sy(t)}"></line><text x="${left - 6}" y="${sy(t) + 4}" text-anchor="end">${usd(t)}</text>`;
+  for (const t of logTicks(xMin, xMax)) svg += `<line x1="${sx(t)}" x2="${sx(t)}" y1="${top}" y2="${H - bottom}"></line><text x="${sx(t)}" y="${H - bottom + 16}" text-anchor="middle">${t >= 1e3 ? t / 1e3 + "k" : t}</text>`;
+  svg += `</g><text x="${(left + W) / 2}" y="${H - 4}" text-anchor="middle">tổng lần gọi</text>`;
+  pts.forEach((r, i) => {
+    const key = r.agents ? "children" : "self";
+    svg += `<circle data-i="${i}" cx="${sx(r.calls).toFixed(1)}" cy="${sy(r.cost).toFixed(1)}" r="4" fill="${color(key)}" fill-opacity="0.75" stroke="var(--surface-1)" stroke-width="2" paint-order="stroke"></circle>`;
+  });
+  el.innerHTML = svg + "</svg>";
+  el.querySelectorAll("circle").forEach(node => {
+    const r = pts[+node.dataset.i];
+    node.addEventListener("mousemove", e => showTip(e, r.session.name, [["Vai trò", r.session.role], ["Tổng lần gọi", r.calls.toLocaleString("vi-VN")],
+      ["Chi phí", usd(r.cost)], ["$/gọi", usd(r.cost / r.calls)], ["Subagent", r.agents]]));
+    node.addEventListener("mouseleave", hideTip);
+  });
+  legend($("lg-scatter"), SUB_SERIES.map(([k, l]) => [k, `${l} (${pts.filter(r => (k === "children") === !!r.agents).length})`]));
+}
+
+function renderRateChart(rows) {
+  const el = $("ch-rate");
+  const labels = bucketLabels();
+  const series = rateSeries(rows);
+  const W = el.clientWidth || 600, H = 320, left = 56, right = 110, top = 14, bottom = 34;
+  const all = series.flatMap(s => s.points.map(p => p.rate));
+  if (!all.length) { el.innerHTML = `<div class="muted">Chưa khoảng nào có ≥${MIN_GROUP} session mỗi nhóm</div>`; return; }
+  const step = niceStep(Math.max(...all)), yMax = Math.ceil(Math.max(...all) / step) * step;
+  const slot = (W - left - right) / labels.length;
+  const sx = i => left + slot * (i + 0.5), sy = v => top + (1 - v / yMax) * (H - top - bottom);
+  let svg = `<svg width="${W}" height="${H}"><g class="grid">`;
+  for (let v = 0; v <= yMax + 1e-9; v += step) svg += `<line x1="${left}" x2="${W - right}" y1="${sy(v)}" y2="${sy(v)}"></line><text x="${left - 6}" y="${sy(v) + 4}" text-anchor="end">${usd(v)}</text>`;
+  labels.forEach((l, i) => { svg += `<text x="${sx(i)}" y="${H - bottom + 16}" text-anchor="middle">${l}</text>`; });
+  svg += `</g><text x="${(left + W - right) / 2}" y="${H - 4}" text-anchor="middle">tổng lần gọi / session</text>`;
+  for (const s of series) {
+    svg += `<polyline points="${s.points.map(p => `${sx(p.i)},${sy(p.rate)}`).join(" ")}" fill="none" stroke="${color(s.key)}" stroke-width="2" stroke-linejoin="round"></polyline>`;
+    for (const p of s.points) svg += `<circle cx="${sx(p.i)}" cy="${sy(p.rate)}" r="4" fill="${color(s.key)}" stroke="var(--surface-1)" stroke-width="2" paint-order="stroke"></circle>`;
+    const last = s.points[s.points.length - 1];
+    if (last) svg += `<text class="val" x="${sx(last.i) + 10}" y="${sy(last.rate) + 4}">${s.label}</text>`;
+  }
+  labels.forEach((l, i) => { svg += `<rect data-i="${i}" x="${sx(i) - slot / 2}" y="${top}" width="${slot}" height="${H - top - bottom}" fill="transparent"></rect>`; });
+  el.innerHTML = svg + "</svg>";
+  el.querySelectorAll("rect[data-i]").forEach(node => {
+    const i = +node.dataset.i;
+    node.addEventListener("mousemove", e => showTip(e, labels[i] + " lần gọi", series.map(s => {
+      const p = s.points.find(q => q.i === i);
+      return [s.label, p ? `${usd(p.rate)}/gọi · ${p.n} session` : `dưới ${MIN_GROUP} session, không vẽ`];
+    })));
+    node.addEventListener("mouseleave", hideTip);
+  });
+  legend($("lg-rate"), SUB_SERIES);
+}
+
+function renderByPosition(leaves) {
+  const agg = bucketLabels().map(() => [0, 0, 0]);
+  for (const leaf of leaves) if (leaf.kind === "session") leaf.curve.forEach(([c, v, t], i) => { agg[i][0] += c; agg[i][1] += v; agg[i][2] += t; });
+  const labels = bucketLabels();
+  const rows = agg.map(([c, v, t], i) => ({ label: labels[i], c, rate: v / (c || 1), ctx: t / (c || 1) })).filter(r => r.c);
+  const max = Math.max(...rows.map(r => r.rate));
+  $("by-position").innerHTML = `<tr><th>#</th><th>Lượt gọi thứ</th><th>Số lượt</th><th>Ngữ cảnh TB</th><th>$/gọi</th><th></th></tr>`
+    + rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.label}</td><td>${r.c.toLocaleString("vi-VN")}</td><td>${num(Math.round(r.ctx))}</td><td>${usd(r.rate)}</td><td>${inlineBar(r.rate, max)}</td></tr>`).join("");
+}
+
+function pmDispatch(links, leaves) {
+  const visible = new Set(leaves.map(l => l.id));
+  const isPm = role => role.startsWith("PM");
+  const pm = links.filter(k => isPm(byId.get(k.from).role) && !isPm(byId.get(k.to).role));
+  const receivers = [...new Set(pm.map(k => k.to))];
+  const inside = receivers.filter(id => visible.has(id));
+  const senders = [...new Set(pm.map(k => k.from))].filter(id => visible.has(id));
+  return { count: pm.reduce((s, k) => s + k.count, 0), receivers: receivers.length, outside: receivers.length - inside.length,
+    cost: inside.reduce((s, id) => s + treeCost(id, visible), 0), pmCost: senders.reduce((s, id) => s + treeCost(id, visible), 0) };
+}
+function linkFindings({ links }, agg, leaves) {
+  const d = pmDispatch(links, leaves);
+  if (!d.count) return [];
+  const received = d.outside === d.receivers ? `cả ${d.receivers} session nhận đều nằm ngoài bộ lọc nên không cộng tiền của chúng`
+    : `các session nhận việc trong bộ lọc tiêu ${usd(d.cost)} (${pct(d.cost / (total(agg.cost) || 1))})` + (d.outside ? `, ${d.outside} session nhận khác nằm ngoài bộ lọc` : "");
+  return [`PM giao việc ${d.count} lần cho ${d.receivers} session; ${received}; chính các session PM tiêu ${usd(d.pmCost)}. Đây là cận dưới vì brief gửi qua file không nối được.`];
+}
+
+function findings(leaves, agg, rows) {
+  const out = [];
+  const t = total(agg.cost);
+  if (!t) return ["Không có dữ liệu trong bộ lọc này."];
+  out.push(`Tổng <b>${usd(t)}</b> cho ${agg.calls.toLocaleString("vi-VN")} lần gọi, trung bình ${usd(t / agg.calls)}/lượt. Cache hit ${pct(hitRate(agg.tokens))}.`);
+  const parts = COMPONENTS.map(([k, l]) => [l, agg.cost[k] / t]).sort((a, b) => b[1] - a[1]);
+  out.push(`Tiền nằm chủ yếu ở ${parts[0][0].toLowerCase()} (${pct(parts[0][1])}) và ${parts[1][0].toLowerCase()} (${pct(parts[1][1])}); input thường gần như 0 vì hầu hết đi qua cache.`);
+  const roles = groupBy(leaves, l => state.project ? l.role : `${l.project} · ${l.role}`);
+  if (roles.length) out.push(`Tốn nhất: <b>${esc(roles[0][0])}</b> ${usd(total(roles[0][1].cost))} (${pct(total(roles[0][1].cost) / t)}).`);
+  out.push(`Subagent chiếm ${pct(agg.children / t)} chi phí (${agg.agents} subagent trong ${agg.sessions} session).`);
+  const special = ["fast", "regional"].map(key => leaves.reduce((a, l) => l[key] ? [a[0] + l[key][0], a[1] + l[key][1]] : a, [0, 0]));
+  if (special[0][0] || special[1][0]) out.push([special[0][0] ? `Fast mode: ${special[0][0].toLocaleString("vi-VN")} lượt, ${usd(special[0][1])} (${pct(special[0][1] / t)}, đã nhân hệ số giá fast)` : "Không có lượt fast mode",
+    special[1][0] ? `endpoint vùng Bedrock/Vertex: ${special[1][0].toLocaleString("vi-VN")} lượt, ${usd(special[1][1])} (đã cộng phụ phí vùng)` : "không có lượt qua endpoint vùng"].join("; ") + ".");
+  if (!state.model) {
+    out.push(`So có và không subagent: chưa có model nào chiếm ≥${pct(SAME_MODEL_SHARE)} chi phí cả cây của session, nên không so (chỉ so cùng model).`);
+    return [...out, ...positionFinding(leaves)];
+  }
+  const scope = `cùng model ${modelName(state.model).replace(/^claude-/, "")} (≥${pct(SAME_MODEL_SHARE)} chi phí cả cây)`;
+  const longRows = modelRows(rows).filter(r => r.calls > 200);
+  const lw = longRows.filter(r => r.agents), lo = longRows.filter(r => !r.agents);
+  if (lw.length >= MIN_GROUP && lo.length >= MIN_GROUP) {
+    const diff = 1 - pooledRate(lw) / pooledRate(lo);
+    const [low, high] = savingInterval(lw, lo);
+    const mainRate = lw.reduce((s, r) => s + r.self, 0) / lw.reduce((s, r) => s + r.own, 0);
+    const subLeaves = lw.flatMap(r => r.tree.filter(l => l.kind === "agent"));
+    const subRate = subLeaves.reduce((s, l) => s + total(l.cost), 0) / (subLeaves.reduce((s, l) => s + l.calls, 0) || 1);
+    const verdict = low > 0 ? `rẻ hơn ${pct(diff)}` : high < 0 ? `đắt hơn ${pct(-diff)}` : `chênh ${pct(diff)} nhưng chưa chắc (khoảng tin cậy chứa 0)`;
+    out.push(`Session trên 200 lượt, ${scope}: có subagent ${usd(pooledRate(lw))}/lượt, không subagent ${usd(pooledRate(lo))}/lượt, ${verdict}; khoảng tin cậy 95% ${pct(low)} đến ${pct(high)} (${lw.length} và ${lo.length} session).`
+      + ` Trong nhóm có sub, lượt của session chính ${usd(mainRate)}, lượt của subagent ${usd(subRate)}` + (low > 0 && subRate < mainRate ? ": phần rẻ hơn nằm ở các lượt subagent." : "."));
+  } else {
+    out.push(`Session trên 200 lượt, ${scope}: chưa đủ mẫu để so có và không subagent (cần ≥${MIN_GROUP} mỗi nhóm; có sub ${lw.length}, không sub ${lo.length}).`);
+  }
+  return [...out, ...positionFinding(leaves)];
+}
+function positionFinding(leaves) {
+  const out = [];
+  const curve = bucketLabels().map(() => [0, 0]);
+  for (const leaf of leaves) if (leaf.kind === "session") leaf.curve.forEach(([c, v], i) => { curve[i][0] += c; curve[i][1] += v; });
+  const labels = bucketLabels();
+  const pts = curve.map(([c, v], i) => ({ label: labels[i], c, rate: v / (c || 1) })).filter(p => p.c >= 100);
+  if (pts.length >= 3) {
+    const tail = pts.slice(1);
+    const low = tail.reduce((a, b) => a.rate <= b.rate ? a : b), high = tail.reduce((a, b) => a.rate >= b.rate ? a : b);
+    const last = pts[pts.length - 1];
+    out.push(`Giá mỗi lượt theo vị trí trong session: đoạn ${pts[0].label} là ${usd(pts[0].rate)} (có phần ghi cache lúc mở session), rẻ nhất ở đoạn ${low.label} (${usd(low.rate)}), đắt nhất ở đoạn ${high.label} (${usd(high.rate)}, +${pct(high.rate / low.rate - 1)}), đoạn cuối ${last.label} ${usd(last.rate)}.`
+      + (last.label !== high.label ? " Sau đỉnh đường đi ngang hoặc giảm, nhiều khả năng do compaction (tự nén ngữ cảnh) giới hạn độ dài ngữ cảnh." : ""));
+  }
+  return out;
+}
+
+function visibleLinks(leaves) {
+  const visible = new Set(leaves.map(l => l.id));
+  return DATA.links.filter(k => visible.has(k.from) || visible.has(k.to))
+    .filter(k => byId.has(k.from) && byId.has(k.to) && (!state.project || byId.get(k.from).project === state.project));
+}
+
+function treeCost(sessionId, visible) {
+  return subtree(byId.get(sessionId)).filter(l => !visible || visible.has(l.id)).reduce((s, l) => s + total(l.cost), 0);
+}
+
+function renderLinks(leaves) {
+  const links = visibleLinks(leaves);
+  const visible = new Set(leaves.map(l => l.id));
+  const label = l => state.project ? l.role : `${l.project} · ${l.role}`;
+  const pairs = new Map();
+  for (const k of links) {
+    const key = `${label(byId.get(k.from))} → ${label(byId.get(k.to))}`;
+    if (!pairs.has(key)) pairs.set(key, { count: 0, receivers: new Set() });
+    pairs.get(key).count += k.count;
+    pairs.get(key).receivers.add(k.to);
+  }
+  const roleRows = [...pairs.entries()].map(([key, v]) => ({ key, count: v.count, sessions: v.receivers.size,
+    cost: [...v.receivers].reduce((s, id) => s + treeCost(id, visible), 0) })).sort((a, b) => b.count - a.count);
+  $("links-role").innerHTML = `<tr><th>#</th><th>Giao → nhận</th><th>Lần giao</th><th>Session nhận</th><th>$ session nhận (gồm sub)</th></tr>`
+    + (roleRows.length ? roleRows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.key)}</td><td>${r.count}</td><td>${r.sessions}</td><td>${usd(r.cost)}</td></tr>`).join("")
+      : `<tr><td></td><td class="muted">Không thấy session nào giao việc cho session khác trong bộ lọc này.</td></tr>`);
+  const sessionRowsHtml = links.map(k => ({ k, from: byId.get(k.from), to: byId.get(k.to), cost: treeCost(k.to, visible) }))
+    .sort((a, b) => b.k.count - a.k.count || b.cost - a.cost).slice(0, 60)
+    .map((r, i) => `<tr><td>${i + 1}</td><td class="name" title="${esc(r.from.name)}">${esc(r.from.name)} <span class="kind">${esc(r.from.role)}</span></td>`
+      + `<td class="name" title="${esc(r.to.name)}">${esc(r.to.name)} <span class="kind">${esc(r.to.role)}</span></td><td>${r.k.count}</td><td>${usd(r.cost)}</td><td>${r.k.first.slice(0, 10)}</td></tr>`);
+  $("links-session").innerHTML = `<tr><th>#</th><th>Session giao</th><th>Session nhận</th><th>Lần</th><th>$ nhận (gồm sub)</th><th>Lần đầu</th></tr>` + sessionRowsHtml.join("");
+  return { links, roleRows };
+}
+
+function renderTips() {
+  const tips = state.project ? DATA.recommendations.projects[state.project] || [] : DATA.recommendations.all;
+  $("tips").innerHTML = tips.length
+    ? `<tr><th>#</th><th>Vấn đề</th><th>Tiết kiệm</th><th style="text-align:left">Bằng chứng</th><th style="text-align:left">Cách làm</th></tr>`
+      + tips.map((t, i) => `<tr><td>${i + 1}</td><td class="tip">${esc(t.title)}</td><td>${t.saving ? `${t.saving_kind} ${usd(t.saving)}` : "–"}</td>`
+        + `<td class="tip">${esc(t.evidence)}</td><td class="tip">${esc(t.action)}</td></tr>`).join("")
+    : `<tr><td class="muted">Không thấy chỗ hở đáng kể trong phạm vi này.</td></tr>`;
+}
+
+function render() {
+  const leaves = filtered();
+  const agg = leaves.reduce(addLeaf, emptyAgg());
+  renderTiles(agg);
+  renderTips();
+  legend($("lg-role"), COMPONENTS, agg.cost);
+  legend($("lg-day"), COMPONENTS);
+  legend($("lg-dep"), DEP, { self: agg.self, children: agg.children });
+  renderRoleCharts(leaves);
+  renderRoleModel();
+  vbars($("ch-day"), dailyByComponent(leaves));
+  renderTree(leaves);
+  const linkInfo = renderLinks(leaves);
+  const rows = sessionRows(leaves);
+  refreshModels(rows);
+  $("findings").innerHTML = [...findings(leaves, agg, rows), ...linkFindings(linkInfo, agg, leaves)].map(f => `<li>${f}</li>`).join("");
+  const sameModel = modelRows(rows);
+  renderSubVs(sameModel);
+  renderByLength(sameModel);
+  renderScatter(sameModel);
+  renderRateChart(sameModel);
+  renderByPosition(leaves);
+  renderAgentTypes(leaves);
+  renderModels(agg);
+}
+
+function refreshModels(rows) {
+  const counts = {};
+  for (const r of rows) if (r.share >= SAME_MODEL_SHARE) counts[r.dominant] = (counts[r.dominant] || 0) + 1;
+  const models = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([m]) => m);
+  if (!models.includes(state.model)) state.model = models[0] || "";
+  $("f-model").innerHTML = models.length ? models.map(m => `<option value="${esc(m)}">${esc(modelName(m).replace(/^claude-/, ""))} (${counts[m]} session)</option>`).join("")
+    : `<option value="">Không có model nào chiếm ≥${pct(SAME_MODEL_SHARE)}</option>`;
+  $("f-model").value = state.model;
+}
+
+function fillSelect(el, values, allLabel) {
+  const current = el.value;
+  el.innerHTML = `<option value="">${allLabel}</option>` + values.map(v => `<option${v === current ? " selected" : ""}>${esc(v)}</option>`).join("");
+}
+function refreshRoles() {
+  const roles = groupBy(DATA.leaves.filter(l => !state.project || l.project === state.project), l => l.role).map(([r]) => r);
+  if (!roles.includes(state.role)) state.role = "";
+  fillSelect($("f-role"), roles, "Tất cả");
+  $("f-role").value = state.role;
+}
+
+fillSelect($("f-project"), groupBy(DATA.leaves, l => l.project).map(([p]) => p), "Tất cả dự án");
+refreshRoles();
+$("f-project").addEventListener("change", e => { state.project = e.target.value; refreshRoles(); render(); });
+$("f-role").addEventListener("change", e => { state.role = e.target.value; render(); });
+$("f-model").addEventListener("change", e => { state.model = e.target.value; render(); });
+const range = [DATA.range.since, DATA.range.until].some(Boolean) ? ` · khoảng ${DATA.range.since || "…"} → ${DATA.range.until || "…"}` : "";
+const unpriced = Object.keys(DATA.unpriced_models).length ? ` · chưa có giá: ${Object.keys(DATA.unpriced_models).map(m => m.split("/").pop()).join(", ") + " (tính $0)"}` : "";
+$("unpriced-note").textContent = Object.keys(DATA.unpriced_models).length ? `Model chưa có giá, tính $0: ${Object.keys(DATA.unpriced_models).map(m => m.split("/").pop()).join(", ")}.` : "Mọi model đều có giá.";
+$("meta").textContent = (DATA.anonymized ? "Đã ẩn tên · " : "") + `${DATA.billing ? DATA.billing.label : "Tiền tính theo giá API công khai"} · Tạo lúc ${DATA.generated_at} · ${DATA.stats.files} file transcript · ${(DATA.stats.calls || 0).toLocaleString("vi-VN")} lần gọi (đã bỏ ${(DATA.stats.duplicate_copies || 0).toLocaleString("vi-VN")} bản ghi trùng theo message.id)${range}${unpriced}`;
+render();
+addEventListener("resize", () => render());
+</script>
+</body>
+</html>

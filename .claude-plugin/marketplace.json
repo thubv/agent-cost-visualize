@@ -1,0 +1,17 @@
+{
+  "name": "agent-cost",
+  "owner": {
+    "name": "agent-cost-visualize"
+  },
+  "plugins": [
+    {
+      "name": "agent-cost",
+      "source": "./",
+      "description": "Trace chi phí Claude Code từ transcript local: theo dự án, vai trò, session, subagent; thống kê và gợi ý tối ưu.",
+      "author": {
+        "name": "agent-cost contributors"
+      }
+    }
+  ],
+  "description": "Marketplace chứa plugin agent-cost: đo chi phí Claude Code từ transcript local."
+}

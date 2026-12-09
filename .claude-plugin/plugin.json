@@ -1,0 +1,9 @@
+{
+  "name": "agent-cost",
+  "version": "0.1.0",
+  "description": "Trace chi phí Claude Code từ transcript local: theo dự án, vai trò, session, subagent; thống kê và gợi ý tối ưu.",
+  "author": {
+    "name": "agent-cost contributors"
+  },
+  "license": "MIT"
+}
