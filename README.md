@@ -62,6 +62,14 @@ File cấu hình nằm ở đường dẫn theo hệ điều hành (xem bảng �
 5. `billing.discount`: chiết khấu hợp đồng, từ 0 đến dưới 1 (0.15 = giảm 15%), trừ vào mọi lượt gọi.
 6. `model_aliases`: ánh xạ model id lạ (ARN inference profile của Bedrock) sang model id có giá. Giữ prefix vùng (`us.`, `eu.`…) để tính đúng phụ phí 10%.
 
+## Cập nhật bảng giá
+
+1. Workflow `.github/workflows/pricing-sync.yml` chạy thứ Hai hằng tuần (02:17 UTC) hoặc bấm tay (Run workflow).
+2. Nó tải https://platform.claude.com/docs/en/about-claude/pricing (bản Markdown), cập nhật giá trong `pricing.json`, chạy test, có thay đổi thì mở PR từ nhánh `bot/pricing-sync`. Không đổi thì thôi.
+3. Trang đổi cấu trúc hoặc bảng rỗng thì job lỗi, `pricing.json` giữ nguyên.
+4. Chạy ở máy: `python3 -m agent_cost.pricing_sync`.
+5. Repo cần bật Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+
 ## Giới hạn
 
 1. Tiền tính theo giá API công khai (`pricing.json`). Gói seat (Pro/Max, Team/Enterprise seat) không trả theo con số này; khai báo `billing` để report ghi rõ.
