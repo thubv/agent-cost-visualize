@@ -5,7 +5,7 @@ Plugin Claude Code đo tiền Claude Code đã tiêu, đọc từ transcript loc
 ## Cài
 
 ```bash
-claude plugin marketplace add <owner>/<repo>
+claude plugin marketplace add thubv/agent-cost-visualize
 claude plugin install agent-cost@agent-cost
 ```
 
