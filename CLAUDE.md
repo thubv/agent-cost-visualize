@@ -53,3 +53,4 @@ python3 -m unittest discover -s tests -t .
 4. Biểu đồ: giữ thứ tự màu categorical đã kiểm bằng validator của skill dataviz. Màu đi theo thành phần (input/cache/output), không đi theo thứ hạng.
 5. Thêm luật tối ưu: một hàm trong `optimize.py`, thêm vào `RULES`, kèm test trong `OptimizeTest`.
 6. Plugin: `.claude-plugin/`, `commands/cost-report.md`, `skills/cost-report/SKILL.md`. Kiểm bằng `claude plugin validate .`.
+7. Phát hành: tăng `version` trong `.claude-plugin/plugin.json`, đẩy tag `v<version>`; `.github/workflows/release.yml` test, đóng gói bằng `scripts/package_plugin.py` (chỉ file plugin cần để chạy) và đính `agent-cost.zip` vào GitHub Release. Thêm file runtime mới ngoài `agent_cost/`, `commands/`, `skills/`, `.claude-plugin/` thì thêm vào `INCLUDED_FILES`/`INCLUDED_DIRS`.
