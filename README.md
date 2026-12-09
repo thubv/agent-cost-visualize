@@ -19,7 +19,7 @@ Chạy thử không cần cài: `claude --plugin-dir /đường/dẫn/agent-cost
    1. macOS/Linux: `PYTHONPATH=<thư mục plugin> python3 -m agent_cost`.
    2. Windows cmd: `set PYTHONUTF8=1&& set PYTHONPATH=<thư mục plugin>&& py -3 -m agent_cost`.
    3. Windows PowerShell: `$env:PYTHONUTF8="1"; $env:PYTHONPATH="<thư mục plugin>"; py -3 -m agent_cost`.
-4. Report HTML lưu ở `~/agent-cost-report/report.html`, kèm file `report.json`. Xem qua trình duyệt: `python3 -m agent_cost.serve` rồi mở `http://127.0.0.1:8765/report.html` (chỉ nghe trên máy mình).
+4. Report HTML lưu ở `~/agent-cost-report/`, tên tự đặt theo bộ lọc: `<dự án|all>_<từ>_<đến>.html` (VD `shop_2026-12-01_2026-12-09.html`; không lọc ngày thì là ngày chạy, VD `all_2026-12-09.html`; `--anonymize` thay tên dự án bằng `anon`), kèm file `.json` cùng tên. Chạy lại cùng bộ lọc trong ngày thì ghi đè bản đó; muốn tên khác dùng `--out`. Xem qua trình duyệt: `python3 -m agent_cost.serve` rồi mở `http://127.0.0.1:8765/` (chỉ nghe trên máy mình).
 5. Sau bảng và `gợi ý tối ưu`, Claude đọc `report.json` và thêm mục "Nhận định của Claude": tối đa 5 ý, mỗi ý có số và trường json nguồn, không lặp gợi ý của tool. Mục này do Claude viết, không phải số tool tính sẵn.
 6. Muốn gửi report cho người khác thì thêm `--anonymize` để ẩn tên dự án, session, subagent, loại agent tự đặt và đường dẫn model local.
 

@@ -24,7 +24,7 @@ def _args() -> argparse.Namespace:
     parser.add_argument("--project", help="lọc theo chuỗi con của tên thư mục dự án")
     parser.add_argument("--since", type=date.fromisoformat)
     parser.add_argument("--until", type=date.fromisoformat)
-    parser.add_argument("--out", type=Path, default=paths.report_dir() / "report.html")
+    parser.add_argument("--out", type=Path, help=f"mặc định {paths.report_dir()}/<dự án|all>_<từ>_<đến>.html, tự đặt theo bộ lọc")
     parser.add_argument("--pricing", type=Path, default=ROOT / "pricing.json")
     parser.add_argument("--config", type=Path, help=f"mặc định {paths.user_config()}")
     parser.add_argument("--cache-dir", type=Path, default=paths.cache_dir())
@@ -34,7 +34,14 @@ def _args() -> argparse.Namespace:
     args = parser.parse_args()
     if args.since and args.until and args.since > args.until:
         parser.error(f"--since {args.since} sau --until {args.until}: khoảng ngày rỗng")
+    args.out = args.out or paths.report_dir() / report_name(args.project, args.since, args.until, args.anonymize, date.today())
     return args
+
+
+def report_name(project: str | None, since: date | None, until: date | None, anonymize: bool, today: date) -> str:
+    scope = "anon" if project and anonymize else re.sub(r"[^\w.-]+", "-", project or "").strip("-.") or "all"
+    span = f"{since or 'start'}_{until or today}" if since or until else str(today)
+    return f"{scope}_{span}.html"
 
 
 def _summary(report: dict) -> str:

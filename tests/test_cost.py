@@ -696,3 +696,23 @@ class DailyPartsTest(unittest.TestCase):
         self.assertEqual(session["fast"][0], 1)
         self.assertNotIn("regional", session)
         self.assertEqual(report["model_ids"], {"claude-opus-5-5": "claude-opus-5-5"})
+
+
+class ReportNameTest(unittest.TestCase):
+    def test_names(self):
+        from datetime import date
+        from agent_cost.__main__ import report_name
+        today, d1, d9 = date(2026, 12, 9), date(2026, 12, 1), date(2026, 12, 9)
+        cases = (
+            ((None, None, None, False), "all_2026-12-09.html"),
+            (("shop", None, None, False), "shop_2026-12-09.html"),
+            (("shop", d1, d9, False), "shop_2026-12-01_2026-12-09.html"),
+            (("shop", d1, None, False), "shop_2026-12-01_2026-12-09.html"),
+            ((None, None, d9, False), "all_start_2026-12-09.html"),
+            (("shop", d1, None, True), "anon_2026-12-01_2026-12-09.html"),
+            (('a/b:c*?"<>|', None, None, False), "a-b-c_2026-12-09.html"),
+            (("../..", None, None, False), "all_2026-12-09.html"),
+            (("dự án", None, None, False), "dự-án_2026-12-09.html"),
+        )
+        for (project, since, until, anon), expected in cases:
+            self.assertEqual(report_name(project, since, until, anon, today), expected, project)

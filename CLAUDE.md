@@ -32,7 +32,7 @@ scan.py (song song, cache theo OS qua paths.py: ~/.cache/agent-cost-visualize)
 model.py ──> lọc trùng message.id ──> pricing.py ──> leaves (session | agent, parent)
    │              config (defaults.json + ~/.config) ──> vai trò, lệnh giao việc
    ▼
-__main__.py ──> optimize.py (gợi ý) ──> ~/agent-cost-report/report.html (template.html + dữ liệu) + report.json + bảng tóm tắt ra terminal
+__main__.py ──> optimize.py (gợi ý) ──> ~/agent-cost-report/<dự án|all>_<từ>_<đến>.html (template.html + dữ liệu) + .json cùng tên + bảng tóm tắt ra terminal
                                                        │
                                   /cost-report (plugin): Claude đọc report.json ──> mục "Nhận định của Claude" (không sửa code)
 ```

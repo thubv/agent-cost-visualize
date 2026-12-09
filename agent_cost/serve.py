@@ -18,7 +18,7 @@ def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_PORT
     paths.report_dir().mkdir(parents=True, exist_ok=True)
     with server(port) as httpd:
-        print(f"report: http://127.0.0.1:{port}/report.html ({paths.report_dir()})", flush=True)
+        print(f"report: http://127.0.0.1:{port}/ ({paths.report_dir()})", flush=True)
         httpd.serve_forever()
 
 
