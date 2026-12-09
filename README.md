@@ -4,12 +4,43 @@ Plugin Claude Code đo tiền Claude Code đã tiêu, đọc từ transcript loc
 
 ## Cài
 
+Cần Claude Code và Python ≥ 3.10.
+
+### Cách 1: qua marketplace GitHub (tự cập nhật bằng `claude plugin update`)
+
 ```bash
 claude plugin marketplace add thubv/agent-cost-visualize
 claude plugin install agent-cost@agent-cost
 ```
 
-Chạy thử không cần cài: `claude --plugin-dir /đường/dẫn/agent-cost-visualize`.
+### Cách 2: từ file release (không cần git)
+
+1. Tải `agent-cost.zip` ở trang [Releases](https://github.com/thubv/agent-cost-visualize/releases/latest). Kiểm tra (không bắt buộc): `shasum -a 256 agent-cost.zip` khớp dòng trong `SHA256SUMS.txt`.
+2. Giải nén vào thư mục cố định, VD `~/claude-plugins/`. Được thư mục `~/claude-plugins/agent-cost/`.
+3. Cài:
+
+   ```bash
+   claude plugin marketplace add ~/claude-plugins/agent-cost
+   claude plugin install agent-cost@agent-cost
+   ```
+
+4. Mở Claude Code mới (hoặc gõ `/reload-plugins`), gõ `/cost-report`.
+
+Plugin cài kiểu này đọc thẳng từ thư mục đã giải nén, nên đừng xóa hay di chuyển thư mục đó. Bản mới: giải nén đè vào cùng chỗ rồi `/reload-plugins`. Gỡ: `claude plugin uninstall agent-cost@agent-cost` và `claude plugin marketplace remove agent-cost`.
+
+### Chạy thử một session, không cài
+
+```bash
+claude --plugin-dir ~/Downloads/agent-cost.zip
+claude --plugin-url https://github.com/thubv/agent-cost-visualize/releases/latest/download/agent-cost.zip
+```
+
+### Phát hành bản mới (người bảo trì)
+
+1. Tăng `version` trong `.claude-plugin/plugin.json`, commit.
+2. `git tag v<version>` rồi `git push origin v<version>`. Tag phải khớp `version`, sai thì workflow dừng.
+3. Workflow `.github/workflows/release.yml` chạy unittest, đóng gói bằng `scripts/package_plugin.py`, `claude plugin validate --strict` bản đã giải nén, rồi đính `agent-cost.zip` + `SHA256SUMS.txt` vào GitHub Release.
+4. Đóng gói thử ở máy: `python3 scripts/package_plugin.py` (ra `dist/agent-cost.zip`).
 
 ## Dùng
 
