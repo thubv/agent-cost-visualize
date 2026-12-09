@@ -1,0 +1,58 @@
+name: Pricing sync
+
+on:
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: pricing-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: bot/pricing-sync
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Update pricing.json from the official pricing page
+        run: python -m agent_cost.pricing_sync | tee "$RUNNER_TEMP/notes.md"
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -t .
+
+      - name: Open or update pull request
+        run: |
+          if git diff --quiet -- pricing.json; then
+            echo "pricing.json không đổi, không mở PR." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add pricing.json
+          git commit -m "Cập nhật pricing.json theo trang giá chính thức $(date -u +%F)"
+          git push --force origin "$BRANCH"
+          {
+            echo "Tự động cập nhật từ https://platform.claude.com/docs/en/about-claude/pricing"
+            echo
+            cat "$RUNNER_TEMP/notes.md"
+          } > "$RUNNER_TEMP/body.md"
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')" ]; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base "${{ github.event.repository.default_branch }}" --head "$BRANCH" \
+              --title "Cập nhật giá model (pricing sync)" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"

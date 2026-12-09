@@ -47,7 +47,7 @@ python3 -m unittest discover -s tests -t .
 
 ## Khi sửa
 
-1. Bảng giá đổi: chỉ sửa `pricing.json`. Lấy giá từ trang pricing chính thức, không lấy từ trí nhớ.
+1. Bảng giá đổi: chỉ sửa `pricing.json`. Lấy giá từ trang pricing chính thức, không lấy từ trí nhớ: chạy `python3 -m agent_cost.pricing_sync` (workflow `pricing-sync.yml` chạy hằng tuần). Model mới cần sửa tay `successors`.
 2. Vai trò mặc định cho mọi người: `agent_cost/defaults.json`. Vai trò riêng của mình: `~/.config/agent-cost-visualize/config.json`.
 3. Tên dự án = thư mục cấp 1 dưới `workspace_root` (không đặt thì lấy thư mục gốc git), bỏ đuôi worktree (`-wt`, `.claude/worktrees`).
 4. Biểu đồ: giữ thứ tự màu categorical đã kiểm bằng validator của skill dataviz. Màu đi theo thành phần (input/cache/output), không đi theo thứ hạng.
