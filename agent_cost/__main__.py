@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+from .console import use_utf8
 from . import config as config_module
 from . import paths
 from .model import build
@@ -144,8 +145,7 @@ def _empty_note(report: dict, args: argparse.Namespace) -> str:
 
 
 def main() -> None:
-    for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8", errors="replace")
+    use_utf8()
     args = _args()
     config = config_module.load(args.config)
     if args.workspace_root:

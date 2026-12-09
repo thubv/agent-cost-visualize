@@ -17,8 +17,8 @@ Chạy thử không cần cài: `claude --plugin-dir /đường/dẫn/agent-cost
 2. Hoặc hỏi tự nhiên ("tháng này tốn bao nhiêu, giảm thế nào?"). Skill `cost-report` sẽ tự chạy.
 3. Chạy bằng terminal:
    1. macOS/Linux: `PYTHONPATH=<thư mục plugin> python3 -m agent_cost`.
-   2. Windows cmd: `set PYTHONPATH=<thư mục plugin>&& py -3 -m agent_cost`.
-   3. Windows PowerShell: `$env:PYTHONPATH="<thư mục plugin>"; py -3 -m agent_cost`.
+   2. Windows cmd: `set PYTHONUTF8=1&& set PYTHONPATH=<thư mục plugin>&& py -3 -m agent_cost`.
+   3. Windows PowerShell: `$env:PYTHONUTF8="1"; $env:PYTHONPATH="<thư mục plugin>"; py -3 -m agent_cost`.
 4. Report HTML lưu ở `~/agent-cost-report/report.html`, kèm file `report.json`. Xem qua trình duyệt: `python3 -m agent_cost.serve` rồi mở `http://127.0.0.1:8765/report.html` (chỉ nghe trên máy mình).
 5. Sau bảng và `gợi ý tối ưu`, Claude đọc `report.json` và thêm mục "Nhận định của Claude": tối đa 5 ý, mỗi ý có số và trường json nguồn, không lặp gợi ý của tool. Mục này do Claude viết, không phải số tool tính sẵn.
 6. Muốn gửi report cho người khác thì thêm `--anonymize` để ẩn tên dự án, session, subagent, loại agent tự đặt và đường dẫn model local.
@@ -33,7 +33,7 @@ Python 3.10 trở lên, chỉ dùng thư viện chuẩn. Chạy trên macOS, Lin
 | 2 | Linux | như macOS | như macOS | chạy thật trong docker `python:3.12` |
 | 3 | Windows | `%APPDATA%\agent-cost-visualize\config.json` | `%LOCALAPPDATA%\agent-cost-visualize\cache` | chưa kiểm thật; chỉ giả lập đường dẫn và chạy scan bằng `spawn` |
 
-Config cũ ở `~/.config/agent-cost-visualize/config.json` vẫn được đọc trên macOS/Linux. Output luôn UTF-8, không phụ thuộc code page của console.
+Config cũ ở `~/.config/agent-cost-visualize/config.json` vẫn được đọc trên macOS/Linux. Output luôn UTF-8, không phụ thuộc code page của console (kể cả cp932 tiếng Nhật). `PYTHONUTF8=1` để script Python tự viết đọc `report.json` cũng dùng UTF-8.
 
 ## Cấu hình riêng (không bắt buộc)
 

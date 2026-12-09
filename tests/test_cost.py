@@ -439,6 +439,36 @@ class Utf8Test(unittest.TestCase):
             path.write_text(json.dumps({"roles": {"untitled_role": "Phiên lẻ"}}, ensure_ascii=False), encoding="utf-8")
             self.assertEqual(config_module.load(path)["roles"]["untitled_role"], "Phiên lẻ")
 
+    def _cp932_env(self, home: str) -> dict:
+        import os
+        root = str(Path(__file__).resolve().parent.parent)
+        return {**os.environ, "HOME": home, "USERPROFILE": home, "PYTHONIOENCODING": "cp932", "PYTHONUTF8": "0", "PYTHONPATH": root}
+
+    def test_report_on_cp932_console(self):
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "Bùi Thị"
+            (home / ".claude" / "projects").mkdir(parents=True)
+            run = subprocess.run([sys.executable, "-m", "agent_cost", "--projects-dir", str(home / ".claude" / "projects"),
+                                  "--out", str(home / "out" / "report.html"), "--no-cache"],
+                                 env=self._cp932_env(str(home)), capture_output=True, timeout=60)
+            self.assertEqual(run.returncode, 0, run.stderr.decode("utf-8", "replace"))
+            self.assertIn("Bùi Thị", run.stdout.decode("utf-8"))
+
+    def test_serve_on_cp932_console(self):
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "Bùi Thị"
+            home.mkdir()
+            proc = subprocess.Popen([sys.executable, "-m", "agent_cost.serve", "0"], env=self._cp932_env(str(home)),
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                line = proc.stdout.readline().decode("utf-8")
+            finally:
+                proc.kill()
+                _, err = proc.communicate(timeout=10)
+            self.assertIn("Bùi Thị", line, err.decode("utf-8", "replace"))
+
     def test_worktree_marker_windows_separator(self):
         from agent_cost.model import _strip_worktree
         self.assertEqual(_strip_worktree("C:\\w\\proj\\.claude\\worktrees\\a"), "C:\\w\\proj")
